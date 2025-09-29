@@ -21,6 +21,7 @@ let header = 48;
 let num_frames = 2;
 let frame_slider, effect_picker, effect_exe_btn, effect_slider;
 let save_img_button, save_gif_btn;
+let image_upload;
 
 let canvas;
 let framerate = 30;
@@ -36,7 +37,7 @@ let file_uploader;
 async function setup() {
   img = await loadImage("img.jpg");
 
-  createCanvas(img.width, img.height);
+  createCanvas(img.width, img.height+header);
   canvas = document.getElementById("defaultCanvas0");
   pixelDensity(1);
   frames = [];
@@ -57,6 +58,9 @@ async function setup() {
   save_gif_btn = createButton("Save GIF");
   save_gif_btn.position(save_img_btn.width + 4, 24);
   save_gif_btn.mousePressed(saveGIF);
+
+  image_upload = createFileInput(handleFile);
+  image_upload.position(0, 24 + save_img_btn.height + 4);
 
   effect_exe_btn = createButton("Apply");
   effect_exe_btn.mousePressed(applyEffect);
@@ -83,10 +87,85 @@ async function setup() {
   resetAll();
 }
 
+// sigh, c/o claude
+// Main handler: called when user selects a file
+let uploadedImg;
+async function handleFile(file) {
+  // Check if the selected file is an image
+  if (file.type === 'image') {
+    try {
+      // Step 1: Convert the file to a data URL (base64 string)
+      const dataURL = await fileToDataURL(file.file);
+      
+      // Step 2: Load the data URL as a p5.Image
+      uploadedImg = await loadImageAsync(dataURL);
+      
+      console.log('Image loaded successfully!');
+
+    } catch (error) {
+      console.error('Error loading image:', error);
+    }
+  } else {
+    console.log('Please select an image file');
+  }
+}
+
+// Helper function: Convert a File object to a data URL
+// Returns a Promise that resolves with the data URL string
+function fileToDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    
+    // When reading is complete, resolve with the result
+    reader.onload = (e) => {
+      resolve(e.target.result);
+    };
+    
+    // If there's an error, reject the promise
+    reader.onerror = (error) => {
+      reject(error);
+    };
+    
+    // Start reading the file as a data URL
+    reader.readAsDataURL(file);
+  });
+}
+
+// Helper function: Convert p5's loadImage to work with async/await
+// Returns a Promise that resolves with the p5.Image
+function loadImageAsync(url) {
+  return new Promise((resolve, reject) => {
+    loadImage(
+      url,
+      // Success callback
+      (_img) => {
+        resolve(_img);
+
+        img = _img;
+        resetAll();
+
+        /*
+        for (let i = 0; i < frames.length; i++) {
+          let g = createGraphics(img.width, img.height);
+          g.image(img, 0, 0);
+          frames[i].g = g;
+        }
+        update = true;
+        resizeCanvas(img.width, img.height);
+        */
+      },
+      // Failure callback
+      (error) => {
+        reject(error);
+      }
+    );
+  });
+}
+
 function draw() {
   if (update) {
     background(0);
-    image(frames[frame].g, 0, 0);
+    image(frames[frame].g, 0, header);
     drawHeader();
     update = false;
   }
@@ -124,6 +203,7 @@ function drawHeader() {
   effect_slider.position(x, 24);
 }
 function resetAll() {
+  resizeCanvas(img.width, img.height+header);
   for (let i = frames.length - 1; i >= 0; i--) {
     frames[i].g.remove();
     // frames[i].g = null;
